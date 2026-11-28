@@ -159,11 +159,8 @@ class CheckoutEngine:
         # Iterating directly over `self.coupons` while calling `self.coupons.remove(coupon)`
         # mutates the underlying list in-place during traversal, causing Python's internal
         # iterator index to advance past adjacent coupons, skipping valid discounts.
+        self.coupons = [c for c in self.coupons if not c.is_expired]
         for coupon in self.coupons:
-            if coupon.is_expired:
-                self.coupons.remove(coupon)
-                continue
-
             if current_subtotal < coupon.min_spend:
                 continue
 
@@ -204,7 +201,7 @@ class CheckoutEngine:
         # `tax_rate` is stored as float (e.g. 0.08) while `taxable_subtotal` is Decimal.
         # Multiplying Decimal and float raises:
         # TypeError: unsupported operand type(s) for *: 'Decimal' and 'float'
-        tax_amount = taxable_subtotal * tax_rate
+        tax_amount = taxable_subtotal * Decimal(str(tax_rate))
         return tax_amount.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
     def convert_currency(self, amount: Decimal, target_currency: str) -> Decimal:
