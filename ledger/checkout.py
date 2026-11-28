@@ -1,5 +1,5 @@
 """Production checkout and billing ledger engine.
-Test-1
+
 Provides core billing capabilities including multi-item cart management,
 tiered discount coupon stacking, regional VAT/tax calculation, and currency conversion.
 """
@@ -155,15 +155,13 @@ class CheckoutEngine:
         total_discount = Decimal("0.00")
         current_subtotal = subtotal
 
-        # CRITICAL BUG: Iteration Mutation
-        # Iterating directly over `self.coupons` while calling `self.coupons.remove(coupon)`
-        # mutates the underlying list in-place during traversal, causing Python's internal
-        # iterator index to advance past adjacent coupons, skipping valid discounts.
-        for coupon in self.coupons:
-            if coupon.is_expired:
-                self.coupons.remove(coupon)
-                continue
+        # Fix: Prune expired coupons upfront to avoid modifying the list during iteration.
+        # This ensures all valid coupons are considered and prevents skipped discounts.
+        self.coupons = [coupon for coupon in self.coupons if not coupon.is_expired]
 
+        # Iterate over the now-pruned list of active coupons.
+        for coupon in self.coupons:
+            # No need to check for coupon.is_expired here, as they've been pruned.
             if current_subtotal < coupon.min_spend:
                 continue
 
@@ -201,10 +199,8 @@ class CheckoutEngine:
         tax_rate = self.tax_rates[target_region]
 
         # CRITICAL BUG: Type Coercion Error
-        # `tax_rate` is stored as float (e.g. 0.08) while `taxable_subtotal` is Decimal.
-        # Multiplying Decimal and float raises:
-        # TypeError: unsupported operand type(s) for *: 'Decimal' and 'float'
-        tax_amount = taxable_subtotal * tax_rate
+        # Convert the float tax_rate to Decimal to allow multiplication with taxable_subtotal.
+        tax_amount = taxable_subtotal * Decimal(str(tax_rate))
         return tax_amount.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
     def convert_currency(self, amount: Decimal, target_currency: str) -> Decimal:
