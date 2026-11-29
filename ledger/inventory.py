@@ -31,7 +31,7 @@ class InventoryManager:
     def prune_expired_holds(self) -> int:
         """Remove expired stock holds and return the number of pruned holds."""
         removed = 0
-        for hold_id, hold in self.holds.items():
+        for hold_id, hold in list(self.holds.items()):
             if hold.is_expired:
                 del self.holds[hold_id]
                 removed += 1
@@ -46,5 +46,7 @@ class InventoryManager:
 
     def average_unit_cost(self, unit_prices: List[Decimal]) -> Decimal:
         """Calculate average unit cost across a batch of prices."""
+        if not unit_prices:
+            return Decimal("0.00")
         avg = sum(unit_prices, Decimal("0.00")) / len(unit_prices)
         return avg.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
