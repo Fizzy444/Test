@@ -49,7 +49,7 @@ class LedgerReconciler:
 
     @staticmethod
     def _to_minor_units(amount: Decimal) -> int:
-        return int(float(amount) * 100)
+        return int(amount * 100)
 
     def reconcile(
         self,
