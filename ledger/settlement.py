@@ -36,11 +36,16 @@ class SettlementAllocator:
     @staticmethod
     def _parse_timestamp(ts: Union[datetime, str]) -> datetime:
         if isinstance(ts, datetime):
+            if ts.tzinfo is None:
+                return ts.replace(tzinfo=timezone.utc)
             return ts
         normalized = ts.strip()
         if normalized.endswith("Z"):
             normalized = normalized[:-1] + "+00:00"
-        return datetime.fromisoformat(normalized)
+        dt = datetime.fromisoformat(normalized)
+        if dt.tzinfo is None:
+            return dt.replace(tzinfo=timezone.utc)
+        return dt
 
     def allocate_payout(
         self,
@@ -68,6 +73,7 @@ class SettlementAllocator:
         )
 
         allocations: Dict[str, Decimal] = {}
+        allocated_sum = Decimal("0.00")
         for split in splits:
             share = (net_amount * Decimal(split.basis_points) / Decimal(10000)).quantize(
                 Decimal("0.01"), rounding=ROUND_HALF_UP
@@ -75,6 +81,12 @@ class SettlementAllocator:
             allocations[split.recipient_id] = (
                 allocations.get(split.recipient_id, Decimal("0.00")) + share
             )
+            allocated_sum += share
+
+        if allocations and allocated_sum != net_amount:
+            diff = net_amount - allocated_sum
+            last_recipient = splits[-1].recipient_id
+            allocations[last_recipient] += diff
 
         return SettlementSummary(
             gross_amount=gross_amount.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP),
